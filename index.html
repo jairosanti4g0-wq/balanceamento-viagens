@@ -175,8 +175,8 @@ async function api(metodo, consulta = '', corpo = null, prefer = '') {
   if (prefer) headers.Prefer = prefer;
   const res = await fetch(SUPA_URL + consulta, { method: metodo, headers, body: corpo == null ? undefined : JSON.stringify(corpo) });
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  if (res.status === 204) return null;
-  return res.json();
+  const texto = await res.text();
+  return texto ? JSON.parse(texto) : null;
 }
 const paraLinha = r => ({ id: r.id, tec: r.tec, cidade: r.cidade, dias: r.dias, meio: r.meio, data: r.data || '' });
 const paraBanco = v => ({ tec: v.tec, cidade: v.cidade, dias: v.dias, meio: v.meio, data: v.data || null });
