@@ -372,6 +372,18 @@ function renderCarga() {
   const nA = ord.filter(x => x.grupo === 'A').length;
   const anterior = idxCorte > 0 ? ord[idxCorte - 1] : null;
   const cruza = idxCorte >= 0 ? ord[idxCorte] : null;
+  const rotuloAno = t => (t.data ? String(t.data).slice(0, 4) : 'Sem data');
+  const anos = [...new Set(trips.map(rotuloAno))].sort((a, b) => (a === 'Sem data') - (b === 'Sem data') || a.localeCompare(b));
+  const CORES_ANO = ['#1E5AA8', '#0F9D7A', '#F59E0B', '#7C3AED', '#0EA5E9', '#C026D3', '#94A3B8'];
+  const porAno = {};
+  trips.forEach(t => {
+    const p = pts(t);
+    if (p == null) return;
+    porAno[t.tec] = porAno[t.tec] || {};
+    const a = rotuloAno(t);
+    porAno[t.tec][a] = (porAno[t.tec][a] || 0) + p;
+  });
+  const legenda = anos.map((a, k) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:12px"><i style="width:12px;height:12px;border-radius:3px;background:${CORES_ANO[k % CORES_ANO.length]};display:inline-block"></i>${esc(a)}</span>`).join('');
 
   const W = 960, H = 420, L = 70, R = 70, T = 28, B = 78;
   const iw = W - L - R, ih = H - T - B;
@@ -386,11 +398,18 @@ function renderCarga() {
     return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#E2E8F0"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748B">${fmt(Math.round(v))}</text>`;
   }).join('');
   const eixoDir = [0, 25, 50, 75, 100].map(p => `<text x="${W - R + 8}" y="${yP(p) + 4}" font-size="11" fill="#64748B">${p}%</text>`).join('');
+  const pisca = idxCorte >= 0 ? `<rect class="pisca" x="${cx(idxCorte) - step / 2}" y="${T}" width="${step}" height="${ih}" fill="#FCA5A5"/>` : '';
   const barras = ord.map((x, i) => {
-    const hb = (x.total / topo) * ih;
-    const fill = '#1E5AA8';
-    return `<rect x="${cx(i) - bw / 2}" y="${T + ih - hb}" width="${bw}" height="${hb}" rx="4" fill="${fill}"/>` +
-      `<text x="${cx(i)}" y="${T + ih - hb - 7}" text-anchor="middle" font-size="12" font-weight="600" fill="#1E293B">${fmt(x.total)}</text>` +
+    let base = 0;
+    const segs = anos.map((a, k) => {
+      const v = (porAno[x.nome] && porAno[x.nome][a]) || 0;
+      if (!v) return '';
+      const y = yV(base + v), hseg = (v / topo) * ih;
+      base += v;
+      return `<rect x="${cx(i) - bw / 2}" y="${y}" width="${bw}" height="${hseg}" fill="${CORES_ANO[k % CORES_ANO.length]}"><title>${esc(x.nome)} · ${esc(a)}: ${fmt(v)} pts (${((v / x.total) * 100).toFixed(1)}% do técnico)</title></rect>`;
+    }).join('');
+    return segs +
+      `<text x="${cx(i)}" y="${yV(x.total) - 7}" text-anchor="middle" font-size="12" font-weight="600" fill="#1E293B">${fmt(x.total)}</text>` +
       `<text x="${cx(i)}" y="${H - B + 20}" text-anchor="middle" font-size="12" fill="#1E293B">${esc(x.nome)}</text>`;
   }).join('');
   const linha = ord.map((x, i) => `${cx(i)},${yP(x.acum)}`).join(' ');
@@ -399,7 +418,8 @@ function renderCarga() {
     `<text x="${cx(i)}" y="${yP(x.acum) - 9}" text-anchor="middle" font-size="11" font-weight="600" fill="#E4572E">${x.acum.toFixed(1)}%</text>`).join('');
   const corteX = idxCorte >= 0 ? L + step * (idxCorte + 1) : null;
   const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pareto de pontos por técnico">
-    ${gradeEsq}${eixoDir}
+    <style>@keyframes pisca{0%,100%{opacity:0}50%{opacity:.9}}.pisca{animation:pisca 1.2s ease-in-out infinite}</style>
+    ${gradeEsq}${eixoDir}${pisca}
     <line x1="${L}" x2="${W - R}" y1="${T + ih}" y2="${T + ih}" stroke="#94A3B8"/>
     ${barras}
     <polyline points="${linha}" fill="none" stroke="#E4572E" stroke-width="2.5"/>
@@ -432,7 +452,8 @@ function renderCarga() {
       <div class="kpi"><span>Maior · menor</span><b>${fmt(ord[0].total)} · ${fmt(ord[ord.length - 1].total)} pts</b></div>
     </div>
     <div class="card" style="padding:18px 20px;margin-bottom:14px">
-      <div class="muted" style="margin-bottom:8px">Pareto de pontos por técnico, do maior para o menor. Barras = pontos; linha = % acumulado; linha vermelha = corte de 80%.</div>
+      <div class="muted" style="margin-bottom:8px">Pareto de pontos por técnico, do maior para o menor. Barras empilhadas por ano da viagem; linha = % acumulado; tracejado = corte de 80%; coluna piscando = último técnico do grupo A.</div>
+      <div style="margin-bottom:6px">${legenda}</div>
       ${svg}
       <div class="muted" style="margin-top:8px;font-size:12px">${notaCorte} O corte de 80% é convenção de Pareto, não regra do processo.</div>
     </div>
