@@ -357,39 +357,94 @@ function renderControls() {
 }
 
 function renderCarga() {
-  const { lista, media } = resumo();
-  const max = Math.max(1, ...lista.map(x => x.total));
-  const maior = lista.reduce((a, b) => (b.total > a.total ? b : a), { total: 0, nome: '—' });
-  const menor = lista.reduce((a, b) => (b.total < a.total ? b : a), { total: Infinity, nome: '—' });
-  const dif = lista.length ? maior.total - menor.total : 0;
+  const { lista } = resumo();
+  const ord = [...lista].sort((a, b) => b.total - a.total || a.nome.localeCompare(a.nome, 'pt-BR'));
+  const totalGeral = ord.reduce((s, x) => s + x.total, 0);
+  if (!ord.length || totalGeral <= 0) return '<div class="card muted" style="text-align:center;padding:30px">Sem viagens com pontuação válida.</div>';
+  let acc = 0;
+  ord.forEach(x => {
+    acc += x.total;
+    x.parcela = (x.total / totalGeral) * 100;
+    x.acum = (acc / totalGeral) * 100;
+  });
+  const idxCorte = ord.findIndex(x => x.acum >= 80);
+  ord.forEach((x, i) => { x.grupo = idxCorte === -1 || i <= idxCorte ? 'A' : 'B'; });
+  const nA = ord.filter(x => x.grupo === 'A').length;
+  const anterior = idxCorte > 0 ? ord[idxCorte - 1] : null;
+  const cruza = idxCorte >= 0 ? ord[idxCorte] : null;
+
+  const W = 960, H = 420, L = 70, R = 70, T = 28, B = 78;
+  const iw = W - L - R, ih = H - T - B;
+  const topo = Math.max(100, Math.ceil(ord[0].total / 100) * 100);
+  const step = iw / ord.length, bw = step * 0.58;
+  const yV = v => T + ih - (v / topo) * ih;
+  const yP = p => T + ih - (p / 100) * ih;
+  const cx = i => L + step * i + step / 2;
+
+  const gradeEsq = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const v = topo * f, y = yV(v);
+    return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#E2E8F0"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748B">${fmt(Math.round(v))}</text>`;
+  }).join('');
+  const eixoDir = [0, 25, 50, 75, 100].map(p => `<text x="${W - R + 8}" y="${yP(p) + 4}" font-size="11" fill="#64748B">${p}%</text>`).join('');
+  const barras = ord.map((x, i) => {
+    const hb = (x.total / topo) * ih;
+    const fill = x.grupo === 'A' ? '#0F9D7A' : '#CBD5E1';
+    return `<rect x="${cx(i) - bw / 2}" y="${T + ih - hb}" width="${bw}" height="${hb}" rx="4" fill="${fill}"/>` +
+      `<text x="${cx(i)}" y="${T + ih - hb - 7}" text-anchor="middle" font-size="12" font-weight="600" fill="#1E293B">${fmt(x.total)}</text>` +
+      `<text x="${cx(i)}" y="${H - B + 20}" text-anchor="middle" font-size="12" fill="#1E293B">${esc(x.nome)}</text>`;
+  }).join('');
+  const linha = ord.map((x, i) => `${cx(i)},${yP(x.acum)}`).join(' ');
+  const pontosAcum = ord.map((x, i) =>
+    `<circle cx="${cx(i)}" cy="${yP(x.acum)}" r="4" fill="#fff" stroke="#1E5AA8" stroke-width="2"/>` +
+    `<text x="${cx(i)}" y="${yP(x.acum) - 9}" text-anchor="middle" font-size="11" font-weight="600" fill="#1E5AA8">${x.acum.toFixed(1)}%</text>`).join('');
+  const corteX = idxCorte >= 0 ? L + step * (idxCorte + 1) : null;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pareto de pontos por técnico">
+    ${gradeEsq}${eixoDir}
+    <line x1="${L}" x2="${W - R}" y1="${T + ih}" y2="${T + ih}" stroke="#94A3B8"/>
+    ${barras}
+    <polyline points="${linha}" fill="none" stroke="#1E5AA8" stroke-width="2.5"/>
+    ${pontosAcum}
+    <line x1="${L}" x2="${W - R}" y1="${yP(80)}" y2="${yP(80)}" stroke="#DC2626" stroke-dasharray="6 4"/>
+    <text x="${W - R - 4}" y="${yP(80) - 6}" text-anchor="end" font-size="11" font-weight="600" fill="#DC2626">80%</text>
+    ${corteX !== null ? `<line x1="${corteX}" x2="${corteX}" y1="${T}" y2="${T + ih}" stroke="#DC2626" stroke-dasharray="3 3"/>` : ''}
+    <text x="${L - 8}" y="${T - 10}" text-anchor="end" font-size="11" fill="#64748B">Pontos</text>
+    <text x="${W - R + 8}" y="${T - 10}" font-size="11" fill="#64748B">% acumulado</text>
+  </svg>`;
+
+  const linhas = ord.map((x, i) => `
+    <tr style="border-top:1px solid var(--border)">
+      <td style="padding:8px 6px;color:var(--muted)">${i + 1}</td>
+      <td style="padding:8px 6px"><div style="display:flex;align-items:center;gap:8px"><div class="avatar" style="background:${x.cor}">${iniciais(x.nome)}</div><b>${esc(x.nome)}</b></div></td>
+      <td style="padding:8px 6px;text-align:right"><b>${fmt(x.total)}</b></td>
+      <td style="padding:8px 6px;text-align:right">${x.parcela.toFixed(1)}%</td>
+      <td style="padding:8px 6px;text-align:right">${x.acum.toFixed(1)}%</td>
+      <td style="padding:8px 6px;text-align:center"><span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;background:${x.grupo === 'A' ? 'var(--ok-bg)' : '#E2E8F0'};color:${x.grupo === 'A' ? 'var(--ok-text)' : '#475569'}">${x.grupo}</span></td>
+      <td style="padding:8px 6px;text-align:right"><button class="btn" data-ver="${esc(x.nome)}" style="padding:4px 10px">Ver viagens</button></td>
+    </tr>`).join('');
+
+  const notaCorte = anterior && cruza
+    ? `${esc(anterior.nome)} fecha o grupo A em ${anterior.acum.toFixed(1)}% e ${esc(cruza.nome)} cruza os 80% (${cruza.acum.toFixed(1)}%). A distância entre os dois lados do corte é de ${(cruza.acum - anterior.acum).toFixed(1)} p.p. Pequenas mudanças nas viagens podem trocar essa fronteira.`
+    : 'Nenhum corte de 80% foi cruzado com os dados atuais.';
+
   return `
     <div class="compare" style="margin-bottom:14px">
-      <div class="kpi"><span>Média por técnico</span><b>${fmt(Math.round(media))}</b></div>
-      <div class="kpi"><span>Diferença maior − menor</span><b>${fmt(Math.round(dif))}</b></div>
+      <div class="kpi"><span>Grupo A (até o corte de 80%)</span><b>${nA} de ${ord.length} técnicos</b></div>
+      <div class="kpi"><span>Maior · menor</span><b>${fmt(ord[0].total)} · ${fmt(ord[ord.length - 1].total)} pts</b></div>
     </div>
-    <div class="card" style="padding:18px 20px">
-      <div class="muted" style="margin-bottom:12px">Ordenado do que mais viaja para o que menos viaja · barra = pontos · % acumulado = parcela somada até o técnico</div>
-      <div style="display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:center">
-        ${lista.map((x, idx) => {
-          const acumulado = lista.slice(0, idx + 1).reduce((s, y) => s + y.total, 0);
-          const totalGeral = lista.reduce((s, y) => s + y.total, 0) || 1;
-          const parcela = (x.total / totalGeral) * 100;
-          const acum = (acumulado / totalGeral) * 100;
-          return `
-          <div class="muted" style="text-align:right;font-weight:600">${idx + 1}</div>
-          <div style="display:grid;grid-template-columns:150px 1fr 150px;gap:12px;align-items:center">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <div class="avatar" style="background:${x.cor}">${iniciais(x.nome)}</div>
-              <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.nome)}</b>
-            </div>
-            <div class="bar ${x.st}" style="height:18px"><i style="width:${Math.min(100, (x.total / max) * 100)}%"></i></div>
-            <div style="font-size:13px;white-space:nowrap">
-              <b style="font-size:15px">${fmt(x.total)}</b> pts · ${parcela.toFixed(1)}% · <span class="muted">acum. ${acum.toFixed(1)}%</span>
-              <button class="btn" data-ver="${esc(x.nome)}" style="margin-left:6px;padding:4px 10px">Ver</button>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
+    <div class="card" style="padding:18px 20px;margin-bottom:14px">
+      <div class="muted" style="margin-bottom:8px">Pareto de pontos por técnico, do maior para o menor. Barras = pontos; linha = % acumulado; linha vermelha = corte de 80%.</div>
+      ${svg}
+      <div class="muted" style="margin-top:8px;font-size:12px">${notaCorte} O corte de 80% é convenção de Pareto, não regra do processo.</div>
+    </div>
+    <div class="card" style="padding:0;overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:640px">
+        <thead><tr style="color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">
+          <th style="padding:10px 6px;text-align:left">#</th><th style="padding:10px 6px;text-align:left">Técnico</th>
+          <th style="padding:10px 6px;text-align:right">Pontos</th><th style="padding:10px 6px;text-align:right">% do total</th>
+          <th style="padding:10px 6px;text-align:right">% acumulado</th><th style="padding:10px 6px;text-align:center">Grupo</th><th></th>
+        </tr></thead>
+        <tbody>${linhas}</tbody>
+      </table>
     </div>`;
 }
 
