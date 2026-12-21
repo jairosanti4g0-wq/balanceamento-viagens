@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balanceamento de Viagens</title>
+<meta name="claude:search" content="Ferramenta para balancear viagens de técnicos por pontos, calculados por cidade, dias e meio de transporte. Permite cadastrar, editar e excluir viagens, simular trocas entre técnicos e copiar o CSV.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --font:'Poppins',system-ui,sans-serif;
+  --sidebar-bg:#0E1627;--sidebar-card:#16213A;--sidebar-border:#23304A;--sidebar-text:#E5E7EB;--sidebar-muted:#7C8AA5;
+  --bg-grad:linear-gradient(135deg,#F3F6FA 0%,#E4EAF1 100%);
+  --surface:#FFFFFF;--surface-2:#F5F7FA;--border:#E2E8F0;--text:#1E293B;--muted:#64748B;
+  --accent:#0F9D7A;--accent-hover:#0B8166;
+  --ok-bg:#DCF5E6;--ok-text:#16A34A;--warn-bg:#FEF3C7;--warn-text:#B45309;--bad-bg:#FEE2E2;--bad-text:#DC2626;
+  --radius-card:14px;--radius-pill:999px;--radius-btn:8px;
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--font);font-size:13.5px;color:var(--text);background:var(--bg-grad);display:flex;min-height:100vh}
+button,input,select{font-family:inherit;font-size:inherit}
+.sidebar{width:250px;flex:0 0 250px;background:var(--sidebar-bg);color:var(--sidebar-text);height:100vh;position:sticky;top:0;display:flex;flex-direction:column;overflow-y:auto;padding:16px 14px}
+.user-card{display:flex;gap:10px;align-items:center;background:var(--sidebar-card);border:1px solid var(--sidebar-border);border-radius:var(--radius-card);padding:12px}
+.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:13px;flex:0 0 38px}
+.user-card b{display:block;font-size:13.5px}
+.user-card small{color:var(--sidebar-muted);font-size:11.5px}
+.clock{text-align:center;color:var(--sidebar-muted);font-size:11.5px;margin:10px 0 4px}
+.side-label{font-size:10.5px;letter-spacing:.14em;color:var(--sidebar-muted);font-weight:600;margin:18px 4px 8px}
+.tec-item{display:flex;align-items:center;gap:9px;padding:8px;border-radius:10px;cursor:pointer}
+.tec-item:hover{background:#1A2644}
+.tec-item.active{background:#1F2A44}
+.tec-item .name{flex:1;font-weight:500}
+.badge{background:#1F2A44;color:var(--sidebar-text);border-radius:var(--radius-pill);padding:2px 9px;font-size:11px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--sidebar-border);background:transparent;color:var(--sidebar-text);border-radius:var(--radius-pill);padding:5px 11px;cursor:pointer;font-size:12px}
+.chip.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.menu-btn{display:flex;gap:9px;align-items:center;width:100%;background:none;border:0;color:var(--sidebar-text);padding:9px 8px;border-radius:10px;cursor:pointer;text-align:left}
+.menu-btn:hover{background:#1A2644}
+.side-foot{margin-top:auto;padding-top:16px}
+.status-pill{background:rgba(15,157,122,.18);color:#5EEAD4;border-radius:var(--radius-pill);padding:7px 12px;font-size:12px;font-weight:600;text-align:center}
+.app-name{margin-top:10px;font-size:12px}
+.app-name b{display:block}
+.app-name span{color:var(--sidebar-muted)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;padding:18px 24px 24px;gap:14px}
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1px solid var(--border);background:#fff;color:var(--text);border-radius:var(--radius-pill);padding:8px 16px;cursor:pointer;font-weight:500}
+.tab.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface);border-radius:var(--radius-card);padding:10px 12px;box-shadow:var(--shadow)}
+.counter{font-size:12.5px;color:var(--muted)}
+.counter b{color:var(--text)}
+.input,.select{border:1px solid var(--border);border-radius:var(--radius-btn);padding:7px 10px;background:#fff;color:var(--text);min-width:160px}
+.btn{border:1px solid var(--border);background:#fff;color:var(--text);border-radius:var(--radius-pill);padding:7px 14px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.sm{padding:4px 10px;font-size:12px}
+.btn.danger{color:var(--bad-text);border-color:#FCA5A5}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.spacer{flex:1}
+.card{background:var(--surface);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:16px}
+.section-title{font-size:11.5px;letter-spacing:.12em;font-weight:700;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.tec-card{display:flex;flex-direction:column;gap:10px}
+.tec-head{display:flex;align-items:center;gap:10px}
+.tec-head b{flex:1;font-size:14.5px}
+.muted{color:var(--muted);font-size:12px}
+.bar{height:8px;border-radius:var(--radius-pill);background:var(--surface-2);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:var(--radius-pill)}
+.bar.warn>i{background:#F59E0B}
+.bar.bad>i{background:#DC2626}
+.status{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:var(--radius-pill)}
+.st-ok{background:var(--ok-bg);color:var(--ok-text)}
+.st-warn{background:var(--warn-bg);color:var(--warn-text)}
+.st-bad{background:var(--bad-bg);color:var(--bad-text)}
+.table-wrap{flex:1;min-height:0;overflow:auto;background:var(--surface);border-radius:var(--radius-card);box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse}
+thead th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:11px 12px;border-bottom:1px solid var(--border);font-weight:700}
+tbody td{padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+tbody tr:hover{background:#FAFBFD}
+tbody td:first-child{font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.acoes{text-align:right}
+.empty{text-align:center;color:var(--muted);padding:40px}
+.sim{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.sim-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--surface-2);border-radius:12px;padding:12px}
+.kpi b{font-size:20px;display:block}
+.kpi span{font-size:11.5px;color:var(--muted)}
+.warnbox{background:var(--warn-bg);color:var(--warn-text);border-radius:12px;padding:10px 12px;font-size:12.5px;margin-top:12px}
+dialog{border:0;border-radius:var(--radius-card);padding:22px;width:min(520px,92vw);box-shadow:0 20px 50px rgba(15,23,42,.25);color:var(--text);font-family:var(--font)}
+dialog::backdrop{background:rgba(15,23,42,.45)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:500;color:var(--muted)}
+.form-grid .full{grid-column:1/-1}
+.form-grid input,.form-grid select{border:1px solid var(--border);border-radius:var(--radius-btn);padding:8px 10px;color:var(--text);background:#fff}
+.form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.err{color:var(--bad-text);font-size:12.5px;min-height:18px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--sidebar-bg);color:#fff;padding:10px 16px;border-radius:var(--radius-pill);font-size:12.5px;opacity:0;transition:.25s;pointer-events:none;z-index:50}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:900px){
+  .sidebar{position:fixed;left:-260px;z-index:20;transition:left .2s}
+  .sidebar.open{left:0}
+  .menu-toggle{display:inline-flex}
+  .sim{grid-template-columns:1fr}
+  .main{padding:16px}
+}
+.menu-toggle{display:none}
+</style>
+</head>
+<body>
+<aside class="sidebar" id="sidebar">
+  <div class="user-card">
+    <div class="avatar" style="background:#0F9D7A">BT</div>
+    <div><b>Balanceamento</b><small>Equipe técnica · <span id="side-count">0</span> técnicos</small></div>
+  </div>
+  <div class="clock" id="clock"></div>
+
+  <div class="side-label">EQUIPE</div>
+  <div id="side-team"></div>
+
+  <div class="side-label">FILTRAR POR MEIO</div>
+  <div class="chips" id="side-meio"></div>
+
+  <div class="side-label">SISTEMA</div>
+  <button class="menu-btn" id="btn-export">📋 Copiar CSV</button>
+  <button class="menu-btn" id="btn-reset">🔄 Recarregar dados</button>
+
+  <div class="side-foot">
+    <div class="status-pill" id="status-pill">Média: —</div>
+    <div class="app-name"><b>Balanceamento de Viagens</b><span>v1.1</span></div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <button class="btn menu-toggle" id="btn-menu">☰</button>
+    <div class="tabs">
+      <button class="tab active" data-view="carga">Carga por técnico</button>
+      <button class="tab" data-view="viagens">Viagens</button>
+      <button class="tab" data-view="simular">Simulador</button>
+    </div>
+  </div>
+
+  <div class="controls" id="controls"></div>
+
+  <section id="view" style="display:flex;flex-direction:column;flex:1;min-height:0"></section>
+</main>
+
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+
+<script>
+const BASE_CITY = {"Arcoverde": 2, "Areia Branca (base de Natal)": 2, "João Pessoa": 1, "Maceió": 2, "Mossoró (base de Natal)": 2, "Natal": 2, "Palmeira dos Índios": 1, "Petrolina": 3, "Serra Talhada": 3, "Campina Grande": 2, "Bezerros": 1, "Caruaru": 1, "Belém": 3, "Belo Jardim": 1, "Garanhuns": 2, "Pesqueira": 2};
+const BASE_MEIO = {"Avião": 1, "Carro": 2, "Ônibus": 3};
+const ORIGINAL = [{"id": 1, "tec": "Antônio", "cidade": "Palmeira dos Índios", "dias": 2, "meio": "Carro", "data": ""}, {"id": 2, "tec": "Wanderson", "cidade": "João Pessoa", "dias": 2, "meio": "Carro", "data": ""}, {"id": 3, "tec": "Wanderson", "cidade": "João Pessoa", "dias": 2, "meio": "Carro", "data": ""}, {"id": 4, "tec": "Wanderson", "cidade": "Natal", "dias": 5, "meio": "Carro", "data": ""}, {"id": 5, "tec": "Evandro", "cidade": "Arcoverde", "dias": 4, "meio": "Carro", "data": ""}, {"id": 6, "tec": "Wanderson", "cidade": "João Pessoa", "dias": 2, "meio": "Carro", "data": ""}, {"id": 7, "tec": "Evandro", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": ""}, {"id": 8, "tec": "Evandro", "cidade": "Natal", "dias": 3, "meio": "Carro", "data": ""}, {"id": 9, "tec": "Evandro", "cidade": "Petrolina", "dias": 4, "meio": "Avião", "data": ""}, {"id": 10, "tec": "Wanderson", "cidade": "Petrolina", "dias": 3, "meio": "Carro", "data": ""}, {"id": 11, "tec": "Eliel", "cidade": "Arcoverde", "dias": 5, "meio": "Ônibus", "data": ""}, {"id": 12, "tec": "Guilherme", "cidade": "Arcoverde", "dias": 5, "meio": "Ônibus", "data": ""}, {"id": 13, "tec": "Eliel", "cidade": "Maceió", "dias": 4, "meio": "Ônibus", "data": ""}, {"id": 14, "tec": "Wanderson", "cidade": "Maceió", "dias": 5, "meio": "Ônibus", "data": ""}, {"id": 15, "tec": "Eliel", "cidade": "Maceió", "dias": 5, "meio": "Ônibus", "data": ""}, {"id": 16, "tec": "Guilherme", "cidade": "Petrolina", "dias": 5, "meio": "Ônibus", "data": ""}, {"id": 17, "tec": "Guilherme", "cidade": "Petrolina", "dias": 3, "meio": "Ônibus", "data": ""}, {"id": 18, "tec": "Evandro", "cidade": "Petrolina", "dias": 3, "meio": "Ônibus", "data": ""}, {"id": 19, "tec": "Guilherme", "cidade": "Petrolina", "dias": 4, "meio": "Ônibus", "data": ""}, {"id": 20, "tec": "Evandro", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": ""}, {"id": 21, "tec": "Wanderson", "cidade": "Maceió", "dias": 5, "meio": "Carro", "data": ""}, {"id": 22, "tec": "Evandro", "cidade": "Maceió", "dias": 4, "meio": "Carro", "data": ""}, {"id": 23, "tec": "Evandro", "cidade": "Arcoverde", "dias": 4, "meio": "Ônibus", "data": ""}, {"id": 24, "tec": "Eliel", "cidade": "Arcoverde", "dias": 4, "meio": "Ônibus", "data": ""}, {"id": 25, "tec": "Wanderson", "cidade": "Petrolina", "dias": 5, "meio": "Ônibus", "data": ""}, {"id": 26, "tec": "Eliel", "cidade": "Maceió", "dias": 3, "meio": "Ônibus", "data": ""}, {"id": 27, "tec": "Guilherme", "cidade": "Maceió", "dias": 3, "meio": "Ônibus", "data": ""}, {"id": 28, "tec": "Evandro", "cidade": "Petrolina", "dias": 3, "meio": "Ônibus", "data": "2022-08-03"}, {"id": 29, "tec": "Wanderson", "cidade": "Natal", "dias": 3, "meio": "Carro", "data": "2022-08-09"}, {"id": 30, "tec": "Eliel", "cidade": "Petrolina", "dias": 5, "meio": "Ônibus", "data": "2022-08-15"}, {"id": 31, "tec": "Eliel", "cidade": "Serra Talhada", "dias": 5, "meio": "Ônibus", "data": "2022-10-10"}, {"id": 32, "tec": "Wanderson", "cidade": "Serra Talhada", "dias": 5, "meio": "Ônibus", "data": "2022-10-17"}, {"id": 33, "tec": "Evandro", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2022-11-07"}, {"id": 34, "tec": "Evandro", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2022-11-10"}, {"id": 35, "tec": "Guilherme", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2022-11-07"}, {"id": 36, "tec": "Guilherme", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2022-11-10"}, {"id": 37, "tec": "Evandro", "cidade": "Petrolina", "dias": 5, "meio": "Ônibus", "data": "2022-11-21"}, {"id": 38, "tec": "Guilherme", "cidade": "Petrolina", "dias": 5, "meio": "Ônibus", "data": "2022-11-21"}, {"id": 39, "tec": "Evandro", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2022-12-07"}, {"id": 40, "tec": "Evandro", "cidade": "Campina Grande", "dias": 4, "meio": "Ônibus", "data": "2023-01-10"}, {"id": 41, "tec": "Wanderson", "cidade": "Arcoverde", "dias": 3, "meio": "Ônibus", "data": "2023-03-08"}, {"id": 42, "tec": "Wanderson", "cidade": "Petrolina", "dias": 5, "meio": "Ônibus", "data": "2023-03-13"}, {"id": 43, "tec": "Antônio", "cidade": "Arcoverde", "dias": 3, "meio": "Carro", "data": "2023-03-16"}, {"id": 44, "tec": "Guilherme", "cidade": "Serra Talhada", "dias": 3, "meio": "Ônibus", "data": "2023-03-20"}, {"id": 45, "tec": "Evandro", "cidade": "Serra Talhada", "dias": 3, "meio": "Ônibus", "data": "2023-04-04"}, {"id": 46, "tec": "Evandro", "cidade": "Petrolina", "dias": 5, "meio": "Ônibus", "data": "2023-05-15"}, {"id": 47, "tec": "Eliel", "cidade": "Petrolina", "dias": 3, "meio": "Ônibus", "data": "2023-06-05"}, {"id": 48, "tec": "Eliel", "cidade": "Petrolina", "dias": 3, "meio": "Ônibus", "data": "2023-06-28"}, {"id": 49, "tec": "Evandro", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2023-07-04"}, {"id": 50, "tec": "Guilherme", "cidade": "Bezerros", "dias": 2, "meio": "Ônibus", "data": "2023-07-04"}, {"id": 51, "tec": "Guilherme", "cidade": "Bezerros", "dias": 4, "meio": "Ônibus", "data": "2023-07-31"}, {"id": 52, "tec": "Wanderson", "cidade": "Arcoverde", "dias": 4, "meio": "Ônibus", "data": "2023-08-21"}, {"id": 53, "tec": "Guilherme", "cidade": "Arcoverde", "dias": 4, "meio": "Ônibus", "data": "2023-08-22"}, {"id": 54, "tec": "Eliel", "cidade": "Campina Grande", "dias": 3, "meio": "Ônibus", "data": "2023-08-23"}, {"id": 55, "tec": "Evandro", "cidade": "Bezerros", "dias": 2, "meio": "Ônibus", "data": "2023-08-30"}, {"id": 56, "tec": "Evandro", "cidade": "Petrolina", "dias": 5, "meio": "Ônibus", "data": "2023-09-11"}, {"id": 57, "tec": "Wanderson", "cidade": "João Pessoa", "dias": 5, "meio": "Ônibus", "data": "2023-09-18"}, {"id": 58, "tec": "Eliel", "cidade": "João Pessoa", "dias": 4, "meio": "Ônibus", "data": "2023-09-25"}, {"id": 59, "tec": "Evandro", "cidade": "Natal", "dias": 3, "meio": "Carro", "data": "2023-10-04"}, {"id": 60, "tec": "Wanderson", "cidade": "Bezerros", "dias": 2, "meio": "Ônibus", "data": "2023-10-03"}, {"id": 61, "tec": "Guilherme", "cidade": "Bezerros", "dias": 2, "meio": "Ônibus", "data": "2023-10-05"}, {"id": 62, "tec": "Guilherme", "cidade": "João Pessoa", "dias": 2, "meio": "Ônibus", "data": "2023-10-19"}, {"id": 63, "tec": "Wanderson", "cidade": "Petrolina", "dias": 5, "meio": "Ônibus", "data": "2023-11-06"}, {"id": 64, "tec": "Guilherme", "cidade": "Bezerros", "dias": 1, "meio": "Ônibus", "data": "2023-11-20"}, {"id": 65, "tec": "Eliel", "cidade": "Petrolina", "dias": 3, "meio": "Ônibus", "data": "2023-12-06"}, {"id": 66, "tec": "Guilherme", "cidade": "Campina Grande", "dias": 3, "meio": "Ônibus", "data": "2023-12-18"}, {"id": 67, "tec": "Guilherme", "cidade": "Arcoverde", "dias": 2, "meio": "Ônibus", "data": "2024-01-10"}, {"id": 68, "tec": "Eliel", "cidade": "João Pessoa", "dias": 2, "meio": "Ônibus", "data": "2024-03-05"}, {"id": 69, "tec": "Wanderson", "cidade": "Petrolina", "dias": 4, "meio": "Ônibus", "data": "2024-02-19"}, {"id": 70, "tec": "Eliel", "cidade": "Natal", "dias": 5, "meio": "Carro", "data": "2024-02-19"}, {"id": 71, "tec": "Wanderson", "cidade": "Caruaru", "dias": 3, "meio": "Ônibus", "data": "2024-03-04"}, {"id": 72, "tec": "Evandro", "cidade": "Serra Talhada", "dias": 3, "meio": "Ônibus", "data": "2024-03-18"}, {"id": 73, "tec": "Wanderson", "cidade": "Caruaru", "dias": 4, "meio": "Ônibus", "data": "2024-03-18"}, {"id": 74, "tec": "Guilherme", "cidade": "João Pessoa", "dias": 1, "meio": "Ônibus", "data": "2024-03-19"}, {"id": 75, "tec": "Eliel", "cidade": "Arcoverde", "dias": 5, "meio": "Ônibus", "data": "2024-04-12"}, {"id": 76, "tec": "Guilherme", "cidade": "Arcoverde", "dias": 5, "meio": "Ônibus", "data": "2024-04-12"}, {"id": 77, "tec": "Wanderson", "cidade": "João Pessoa", "dias": 1, "meio": "Ônibus", "data": "2024-04-12"}, {"id": 78, "tec": "Wanderson", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2024-04-15"}, {"id": 79, "tec": "Evandro", "cidade": "Caruaru", "dias": 2, "meio": "Ônibus", "data": "2024-04-29"}, {"id": 80, "tec": "Guilherme", "cidade": "João Pessoa", "dias": 2, "meio": "Ônibus", "data": "2024-05-22"}, {"id": 81, "tec": "Guilherme", "cidade": "Serra Talhada", "dias": 3, "meio": "Ônibus", "data": "2024-06-28"}, {"id": 82, "tec": "Eliel", "cidade": "João Pessoa", "dias": 2, "meio": "Ônibus", "data": "2024-06-25"}, {"id": 83, "tec": "Eliel", "cidade": "Arcoverde", "dias": 2, "meio": "Ônibus", "data": "2024-07-24"}, {"id": 84, "tec": "Wanderson", "cidade": "Bezerros", "dias": 2, "meio": "Ônibus", "data": "2024-07-29"}, {"id": 85, "tec": "Eliel", "cidade": "João Pessoa", "dias": 1, "meio": "Ônibus", "data": "2024-08-12"}, {"id": 86, "tec": "Wanderson", "cidade": "Natal", "dias": 2, "meio": "Carro", "data": "2024-08-02"}, {"id": 87, "tec": "Guilherme", "cidade": "Natal", "dias": 5, "meio": "Ônibus", "data": "2024-08-05"}, {"id": 88, "tec": "Evandro", "cidade": "Natal", "dias": 2, "meio": "Carro", "data": "2024-08-30"}, {"id": 89, "tec": "Eliel", "cidade": "Campina Grande", "dias": 5, "meio": "Ônibus", "data": "2024-09-02"}, {"id": 90, "tec": "Bruno", "cidade": "Arcoverde", "dias": 4, "meio": "Ônibus", "data": "2024-09-02"}, {"id": 91, "tec": "Evandro", "cidade": "Natal", "dias": 5, "meio": "Ônibus", "data": "2024-11-04"}, {"id": 92, "tec": "Bruno", "cidade": "Natal", "dias": 5, "meio": "Ônibus", "data": "2024-11-11"}, {"id": 93, "tec": "Guilherme", "cidade": "Campina Grande", "dias": 4, "meio": "Ônibus", "data": "2024-11-18"}, {"id": 94, "tec": "Bruno", "cidade": "Caruaru", "dias": 3, "meio": "Ônibus", "data": "2024-11-25"}, {"id": 95, "tec": "Wanderson", "cidade": "Natal", "dias": 5, "meio": "Ônibus", "data": "2024-11-25"}, {"id": 96, "tec": "Evandro", "cidade": "Campina Grande", "dias": 3, "meio": "Carro", "data": "2024-11-26"}, {"id": 97, "tec": "Eliel", "cidade": "João Pessoa", "dias": 2, "meio": "Ônibus", "data": "2024-11-28"}, {"id": 98, "tec": "Eliel", "cidade": "Natal", "dias": 5, "meio": "Ônibus", "data": "2024-12-02"}, {"id": 99, "tec": "Wanderson", "cidade": "Caruaru", "dias": 5, "meio": "Carro", "data": "2024-12-09"}, {"id": 100, "tec": "Gabriel", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2024-12-09"}, {"id": 101, "tec": "Bruno", "cidade": "Campina Grande", "dias": 2, "meio": "Ônibus", "data": "2024-12-10"}, {"id": 102, "tec": "Eliel", "cidade": "Serra Talhada", "dias": 5, "meio": "Ônibus", "data": "2024-12-12"}, {"id": 103, "tec": "Evandro", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2024-12-19"}, {"id": 104, "tec": "Bruno", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2024-12-19"}, {"id": 105, "tec": "Evandro", "cidade": "Maceió", "dias": 2, "meio": "Carro", "data": "2024-12-22"}, {"id": 106, "tec": "Guilherme", "cidade": "Campina Grande", "dias": 2, "meio": "Ônibus", "data": "2025-01-02"}, {"id": 107, "tec": "Evandro", "cidade": "Caruaru", "dias": 5, "meio": "Carro", "data": "2025-01-06"}, {"id": 108, "tec": "Bruno", "cidade": "Caruaru", "dias": 5, "meio": "Carro", "data": "2025-01-06"}, {"id": 109, "tec": "Evandro", "cidade": "Caruaru", "dias": 1, "meio": "Ônibus", "data": "2025-01-13"}, {"id": 110, "tec": "Bruno", "cidade": "Caruaru", "dias": 1, "meio": "Carro", "data": "2025-02-17"}, {"id": 111, "tec": "Wanderson", "cidade": "Caruaru", "dias": 1, "meio": "Carro", "data": "2025-02-17"}, {"id": 112, "tec": "Gabriel", "cidade": "Maceió", "dias": 2, "meio": "Carro", "data": "2025-02-27"}, {"id": 113, "tec": "Wanderson", "cidade": "Maceió", "dias": 2, "meio": "Carro", "data": "2025-02-27"}, {"id": 114, "tec": "Wanderson", "cidade": "Maceió", "dias": 2, "meio": "Carro", "data": "2025-03-07"}, {"id": 115, "tec": "Guilherme", "cidade": "Campina Grande", "dias": 4, "meio": "Ônibus", "data": "2025-03-10"}, {"id": 116, "tec": "Evandro", "cidade": "João Pessoa", "dias": 2, "meio": "Ônibus", "data": "2025-03-18"}, {"id": 117, "tec": "Guilherme", "cidade": "Natal", "dias": 5, "meio": "Ônibus", "data": "2025-03-31"}, {"id": 118, "tec": "Eliel", "cidade": "Arcoverde", "dias": 3, "meio": "Ônibus", "data": "2025-05-19"}, {"id": 119, "tec": "Bruno", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2025-05-29"}, {"id": 120, "tec": "Evandro", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2025-05-29"}, {"id": 121, "tec": "Bruno", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2025-06-13"}, {"id": 122, "tec": "Evandro", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2025-06-13"}, {"id": 123, "tec": "Wanderson", "cidade": "Caruaru", "dias": 5, "meio": "Carro", "data": "2025-06-20"}, {"id": 124, "tec": "Bruno", "cidade": "Serra Talhada", "dias": 5, "meio": "Ônibus", "data": "2025-07-04"}, {"id": 125, "tec": "Eliel", "cidade": "Arcoverde", "dias": 1, "meio": "Carro", "data": "2025-07-08"}, {"id": 126, "tec": "Eliel", "cidade": "Caruaru", "dias": 3, "meio": "Ônibus", "data": "2025-07-11"}, {"id": 127, "tec": "Guilherme", "cidade": "Serra Talhada", "dias": 5, "meio": "Ônibus", "data": "2025-07-18"}, {"id": 128, "tec": "Wanderson", "cidade": "Bezerros", "dias": 2, "meio": "Carro", "data": "2025-07-18"}, {"id": 129, "tec": "Bruno", "cidade": "Arcoverde", "dias": 2, "meio": "Ônibus", "data": "2025-07-18"}, {"id": 130, "tec": "Wanderson", "cidade": "Caruaru", "dias": 5, "meio": "Carro", "data": "2025-07-25"}, {"id": 131, "tec": "Eliel", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2025-08-01"}, {"id": 132, "tec": "Guilherme", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2025-08-08"}, {"id": 133, "tec": "Eliel", "cidade": "Caruaru", "dias": 2, "meio": "Ônibus", "data": "2025-08-26"}, {"id": 134, "tec": "Guilherme", "cidade": "Serra Talhada", "dias": 5, "meio": "Carro", "data": "2025-09-15"}, {"id": 135, "tec": "Wanderson", "cidade": "João Pessoa", "dias": 2, "meio": "Carro", "data": "2025-10-03"}, {"id": 136, "tec": "Bruno", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2025-10-16"}, {"id": 137, "tec": "Bruno", "cidade": "Serra Talhada", "dias": 5, "meio": "Ônibus", "data": "2025-10-24"}, {"id": 138, "tec": "Guilherme", "cidade": "Serra Talhada", "dias": 5, "meio": "Carro", "data": "2025-10-31"}, {"id": 139, "tec": "Bruno", "cidade": "Arcoverde", "dias": 4, "meio": "Carro", "data": "2025-12-01"}, {"id": 140, "tec": "Gabriel", "cidade": "Arcoverde", "dias": 4, "meio": "Carro", "data": "2025-12-01"}, {"id": 141, "tec": "Evandro", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2025-12-19"}, {"id": 142, "tec": "Eliel", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2025-12-19"}, {"id": 143, "tec": "Evandro", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2025-12-23"}, {"id": 144, "tec": "Cabral", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2025-12-23"}, {"id": 145, "tec": "Gabriel", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2025-12-31"}, {"id": 146, "tec": "Wanderson", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2025-12-31"}, {"id": 147, "tec": "Guilherme", "cidade": "Caruaru", "dias": 3, "meio": "Carro", "data": "2026-01-07"}, {"id": 148, "tec": "Bruno", "cidade": "Caruaru", "dias": 3, "meio": "Carro", "data": "2026-01-07"}, {"id": 149, "tec": "Evandro", "cidade": "Caruaru", "dias": 4, "meio": "Carro", "data": "2026-01-13"}, {"id": 150, "tec": "Leandro", "cidade": "Caruaru", "dias": 4, "meio": "Carro", "data": "2026-01-13"}, {"id": 151, "tec": "Cabral", "cidade": "Caruaru", "dias": 3, "meio": "Ônibus", "data": "2026-01-27"}, {"id": 152, "tec": "Bruno", "cidade": "Serra Talhada", "dias": 5, "meio": "Carro", "data": "2026-02-02"}, {"id": 153, "tec": "Eliel", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2026-02-02"}, {"id": 154, "tec": "Gabriel", "cidade": "João Pessoa", "dias": 1, "meio": "Ônibus", "data": "2026-02-06"}, {"id": 155, "tec": "Guilherme", "cidade": "Caruaru", "dias": 5, "meio": "Ônibus", "data": "2026-02-09"}, {"id": 156, "tec": "Wanderson", "cidade": "Caruaru", "dias": 1, "meio": "Carro", "data": "2026-02-26"}, {"id": 157, "tec": "Eliel", "cidade": "Serra Talhada", "dias": 8, "meio": "Ônibus", "data": "2026-02-23"}, {"id": 158, "tec": "Wanderson", "cidade": "Serra Talhada", "dias": 5, "meio": "Carro", "data": "2026-03-16"}, {"id": 159, "tec": "Bruno", "cidade": "Belém", "dias": 14, "meio": "Carro", "data": "2026-03-16"}, {"id": 160, "tec": "Guilherme", "cidade": "Serra Talhada", "dias": 6, "meio": "Ônibus", "data": "2026-03-18"}, {"id": 161, "tec": "Eliel", "cidade": "Serra Talhada", "dias": 6, "meio": "Ônibus", "data": "2026-02-23"}, {"id": 162, "tec": "Wanderson", "cidade": "Caruaru", "dias": 1, "meio": "Carro", "data": "2026-03-27"}, {"id": 163, "tec": "Wanderson", "cidade": "Caruaru", "dias": 3, "meio": "Carro", "data": "2026-03-30"}, {"id": 164, "tec": "Evandro", "cidade": "Caruaru", "dias": 1, "meio": "Carro", "data": "2026-04-10"}, {"id": 165, "tec": "Evandro", "cidade": "Caruaru", "dias": 4, "meio": "Carro", "data": "2026-04-13"}, {"id": 166, "tec": "Guilherme", "cidade": "Caruaru", "dias": 3, "meio": "Ônibus", "data": "2026-04-22"}, {"id": 167, "tec": "Cabral", "cidade": "Caruaru", "dias": 3, "meio": "Carro", "data": "2026-04-28"}, {"id": 168, "tec": "Gabriel", "cidade": "Caruaru", "dias": 3, "meio": "Carro", "data": "2026-04-28"}, {"id": 169, "tec": "Bruno", "cidade": "Caruaru", "dias": 1, "meio": "Carro", "data": "2026-05-05"}, {"id": 170, "tec": "Bruno", "cidade": "Caruaru", "dias": 1, "meio": "Carro", "data": "2026-05-08"}, {"id": 171, "tec": "Eliel", "cidade": "Natal", "dias": 5, "meio": "Carro", "data": "2026-05-11"}, {"id": 172, "tec": "Gabriel", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2026-05-13"}, {"id": 173, "tec": "Wanderson", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2026-05-13"}, {"id": 174, "tec": "Bruno", "cidade": "João Pessoa", "dias": 4, "meio": "Carro", "data": "2026-05-26"}, {"id": 175, "tec": "Guilherme", "cidade": "João Pessoa", "dias": 4, "meio": "Carro", "data": "2026-05-26"}, {"id": 176, "tec": "Bruno", "cidade": "Belo Jardim", "dias": 1, "meio": "Carro", "data": "2026-06-01"}, {"id": 177, "tec": "Guilherme", "cidade": "Serra Talhada", "dias": 2, "meio": "Ônibus", "data": "2026-06-11"}, {"id": 178, "tec": "Wanderson", "cidade": "Caruaru", "dias": 3, "meio": "Carro", "data": "2026-06-16"}, {"id": 179, "tec": "Eliel", "cidade": "Arcoverde", "dias": 2, "meio": "Carro", "data": "2026-07-01"}, {"id": 180, "tec": "Gabriel", "cidade": "Caruaru", "dias": 2, "meio": "Carro", "data": "2026-07-21"}, {"id": 181, "tec": "Cabral", "cidade": "Caruaru", "dias": 3, "meio": "Carro", "data": "2026-07-21"}, {"id": 182, "tec": "Eliel", "cidade": "Caruaru", "dias": 1, "meio": "Ônibus", "data": "2026-07-24"}, {"id": 183, "tec": "Bruno", "cidade": "João Pessoa", "dias": 2, "meio": "Carro", "data": "2026-07-28"}, {"id": 184, "tec": "Evandro", "cidade": "João Pessoa", "dias": 2, "meio": "Carro", "data": "2026-07-28"}, {"id": 185, "tec": "Bruno", "cidade": "Pesqueira", "dias": 2, "meio": "Carro", "data": "2026-08-04"}, {"id": 186, "tec": "Guilherme", "cidade": "Garanhuns", "dias": 2, "meio": "Ônibus", "data": "2026-08-06"}, {"id": 187, "tec": "Bruno", "cidade": "Serra Talhada", "dias": 2, "meio": "Carro", "data": "2026-08-13"}, {"id": 188, "tec": "Cabral", "cidade": "Belo Jardim", "dias": 1, "meio": "Ônibus", "data": "2026-08-18"}, {"id": 189, "tec": "Gabriel", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2026-08-19"}, {"id": 190, "tec": "Leandro", "cidade": "João Pessoa", "dias": 1, "meio": "Carro", "data": "2026-08-19"}, {"id": 191, "tec": "Cabral", "cidade": "João Pessoa", "dias": 2, "meio": "Ônibus", "data": "2026-09-02"}, {"id": 192, "tec": "Bruno", "cidade": "Serra Talhada", "dias": 5, "meio": "Ônibus", "data": "2026-09-21"}, {"id": 193, "tec": "Wanderson", "cidade": "Maceió", "dias": 5, "meio": "Ônibus", "data": "2026-09-21"}, {"id": 194, "tec": "Guilherme", "cidade": "Maceió", "dias": 5, "meio": "Ônibus", "data": "2026-09-28"}, {"id": 195, "tec": "Cabral", "cidade": "Belo Jardim", "dias": 4, "meio": "Ônibus", "data": "2026-09-29"}, {"id": 196, "tec": "Gabriel", "cidade": "Belo Jardim", "dias": 5, "meio": "Ônibus", "data": "2026-10-05"}, {"id": 197, "tec": "Eliel", "cidade": "Maceió", "dias": 5, "meio": "Ônibus", "data": "2026-10-05"}, {"id": 198, "tec": "Eliel", "cidade": "Maceió", "dias": 4, "meio": "Ônibus", "data": "2026-10-13"}, {"id": 199, "tec": "Cabral", "cidade": "Garanhuns", "dias": 3, "meio": "Ônibus", "data": "2026-10-13"}, {"id": 200, "tec": "Cabral", "cidade": "Caruaru", "dias": 4, "meio": "Ônibus", "data": "2026-10-21"}, {"id": 201, "tec": "Cabral", "cidade": "Belo Jardim", "dias": 5, "meio": "Ônibus", "data": "2026-10-26"}, {"id": 202, "tec": "Bruno", "cidade": "Caruaru", "dias": 1, "meio": "Ônibus", "data": "2026-10-29"}, {"id": 203, "tec": "Cabral", "cidade": "Serra Talhada", "dias": 2, "meio": "Ônibus", "data": "2026-11-03"}, {"id": 204, "tec": "Cabral", "cidade": "Belo Jardim", "dias": 1, "meio": "Ônibus", "data": "2026-11-05"}, {"id": 205, "tec": "Cabral", "cidade": "Garanhuns", "dias": 1, "meio": "Ônibus", "data": "2026-11-06"}, {"id": 206, "tec": "Bruno", "cidade": "Garanhuns", "dias": 5, "meio": "Ônibus", "data": "2026-11-09"}];
+const SUPA_URL = 'https://tdaqrgtpisuvinxafrrv.supabase.co/rest/v1/balanceamento_viagens';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkYXFyZ3RwaXN1dmlueGFmcnJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2NTIyODAsImV4cCI6MjEwMDIyODI4MH0.sMZ5qRugeFBYACu-XM4w7XEYGFE7-_jeM1xg38PVAPs';
+const AVATAR_COLORS = ['#1E5AA8','#7C3AED','#EA580C','#C026D3','#0F9D7A'];
+const MEIOS = Object.keys(BASE_MEIO);
+const CIDADES = Object.keys(BASE_CITY).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const state = { view: 'carga', meios: new Set(), tec: 'Todos', busca: '', simTrip: null, simTo: null };
+
+const clone = o => JSON.parse(JSON.stringify(o));
+const fmt = n => Number.isFinite(n) ? n.toLocaleString('pt-BR') : '—';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtData = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.split('-').reverse().join('/') : '—';
+const iniciais = n => n.split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
+
+async function api(metodo, consulta = '', corpo = null, prefer = '') {
+  const headers = { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json' };
+  if (prefer) headers.Prefer = prefer;
+  const res = await fetch(SUPA_URL + consulta, { method: metodo, headers, body: corpo == null ? undefined : JSON.stringify(corpo) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`);
+  if (res.status === 204) return null;
+  return res.json();
+}
+const paraLinha = r => ({ id: r.id, tec: r.tec, cidade: r.cidade, dias: r.dias, meio: r.meio, data: r.data || '' });
+const paraBanco = v => ({ tec: v.tec, cidade: v.cidade, dias: v.dias, meio: v.meio, data: v.data || null });
+async function recarregar() {
+  try {
+    let rows = await api('GET', '?select=*&order=id');
+    if (rows.length === 0) {
+      await api('POST', '', ORIGINAL.map(paraBanco), 'return=minimal');
+      rows = await api('GET', '?select=*&order=id');
+    }
+    trips = rows.map(paraLinha);
+  } catch (err) {
+    toast('Erro ao carregar dados: ' + err.message);
+  }
+  render();
+}
+let trips = [];
+
+function pts(t) {
+  if (!t || !Number.isInteger(t.dias) || t.dias < 1) return null;
+  const p1 = BASE_CITY[t.cidade], p3 = BASE_MEIO[t.meio];
+  if (p1 == null || p3 == null) return null;
+  return p1 * t.dias * p3;
+}
+function proximoId() { return trips.reduce((m, t) => Math.max(m, t.id), 0) + 1; }
+function tecnicos() { return [...new Set(trips.map(t => t.tec))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')); }
+function resumo() {
+  const map = {};
+  for (const t of tecnicos()) map[t] = { total: 0, viagens: 0, invalidas: 0 };
+  for (const t of trips) {
+    const p = pts(t);
+    map[t.tec].viagens++;
+    if (p == null) map[t.tec].invalidas++; else map[t.tec].total += p;
+  }
+  const lista = Object.entries(map).map(([nome, v]) => ({ nome, ...v }));
+  const media = lista.length ? lista.reduce((s, x) => s + x.total, 0) / lista.length : 0;
+  lista.forEach((x, i) => {
+    x.razao = media ? x.total / media : 0;
+    x.st = x.razao >= 1.2 ? 'bad' : x.razao >= 1.05 ? 'warn' : 'ok';
+    x.cor = AVATAR_COLORS[i % AVATAR_COLORS.length];
+  });
+  return { lista, media };
+}
+function stLabel(st) {
+  return st === 'bad' ? '<span class="status st-bad">Acima</span>'
+    : st === 'warn' ? '<span class="status st-warn">Atenção</span>'
+    : '<span class="status st-ok">Equilibrado</span>';
+}
+function filtradas() {
+  const q = state.busca.trim().toLowerCase();
+  return trips.filter(t =>
+    (state.tec === 'Todos' || t.tec === state.tec) &&
+    (state.meios.size === 0 || state.meios.has(t.meio)) &&
+    (!q || `${t.cidade} ${t.tec} ${t.meio}`.toLowerCase().includes(q)))
+    .sort((a, b) => (a.data || '').localeCompare(b.data || '') || a.tec.localeCompare(b.tec, 'pt-BR') || a.id - b.id);
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function lerForm(f) {
+  const raw = f.dias.value.trim();
+  return {
+    tec: f.tec.value.trim().slice(0, 60),
+    data: f.data.value,
+    dias: /^\d+$/.test(raw) ? Number(raw) : NaN,
+    cidade: f.cidade.value,
+    meio: f.meio.value
+  };
+}
+function validar(v) {
+  const e = [];
+  if (!v.tec) e.push('Informe o técnico.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.data)) e.push('Informe a data.');
+  if (!Number.isInteger(v.dias) || v.dias < 1 || v.dias > 365) e.push('Dias: inteiro entre 1 e 365.');
+  if (!Object.prototype.hasOwnProperty.call(BASE_CITY, v.cidade)) e.push('Cidade inválida.');
+  if (!Object.prototype.hasOwnProperty.call(BASE_MEIO, v.meio)) e.push('Meio de transporte inválido.');
+  return e;
+}
+
+function abrirForm(id) {
+  const t = id == null ? null : trips.find(x => x.id === id);
+  if (id != null && !t) { toast('Viagem não encontrada.'); return; }
+  const dlg = document.getElementById('dlg');
+  dlg.innerHTML = `
+  <form id="f" novalidate>
+    <h3 style="margin:0 0 14px;font-size:16px">${t ? 'Editar viagem' : 'Nova viagem'}</h3>
+    <div class="form-grid">
+      <label class="full">Técnico
+        <input name="tec" maxlength="60" list="lista-tec" autocomplete="off" value="${esc(t ? t.tec : '')}">
+      </label>
+      <datalist id="lista-tec">${tecnicos().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+      <label>Data
+        <input name="data" type="date" value="${esc(t ? t.data : '')}">
+      </label>
+      <label>Dias
+        <input name="dias" type="text" inputmode="numeric" value="${t ? t.dias : 1}">
+      </label>
+      <label class="full">Cidade
+        <select name="cidade"><option value="">— escolha —</option>${CIDADES.map(c => `<option value="${esc(c)}" ${t && t.cidade === c ? 'selected' : ''}>${esc(c)} (peso ${BASE_CITY[c]})</option>`).join('')}</select>
+      </label>
+      <label class="full">Meio de transporte
+        <select name="meio"><option value="">— escolha —</option>${MEIOS.map(m => `<option value="${esc(m)}" ${t && t.meio === m ? 'selected' : ''}>${esc(m)} (peso ${BASE_MEIO[m]})</option>`).join('')}</select>
+      </label>
+    </div>
+    <p class="muted" style="margin:14px 0 0">Pontos: <b id="f-pts">—</b> = peso da cidade × dias × peso do meio</p>
+    <div class="err" id="f-err"></div>
+    <div class="form-actions">
+      <button type="button" class="btn" id="f-cancel">Cancelar</button>
+      <button type="submit" class="btn primary">${t ? 'Salvar alterações' : 'Cadastrar viagem'}</button>
+    </div>
+  </form>`;
+  const f = dlg.querySelector('#f');
+  const atualizaPts = () => {
+    const p = pts(lerForm(f));
+    dlg.querySelector('#f-pts').textContent = p == null ? '—' : fmt(p);
+  };
+  f.addEventListener('input', atualizaPts);
+  atualizaPts();
+  dlg.querySelector('#f-cancel').onclick = () => dlg.close();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const v = lerForm(f);
+    const erros = validar(v);
+    if (erros.length) { dlg.querySelector('#f-err').textContent = erros.join(' '); return; }
+    const botao = f.querySelector('[type="submit"]');
+    botao.disabled = true;
+    try {
+      if (t) await api('PATCH', `?id=eq.${t.id}`, paraBanco(v), 'return=minimal');
+      else await api('POST', '', paraBanco(v), 'return=minimal');
+      dlg.close();
+      toast(t ? 'Viagem atualizada.' : 'Viagem cadastrada.');
+      await recarregar();
+    } catch (err) {
+      dlg.querySelector('#f-err').textContent = 'Não foi possível salvar: ' + err.message;
+      botao.disabled = false;
+    }
+  };
+  dlg.showModal();
+  f.tec.focus();
+}
+
+function renderSidebar() {
+  const { lista, media } = resumo();
+  document.getElementById('side-count').textContent = lista.length;
+  document.getElementById('status-pill').textContent = 'Média: ' + fmt(Math.round(media)) + ' pts';
+  document.getElementById('side-team').innerHTML = [{ nome: 'Todos', viagens: trips.length }, ...lista].map(x => `
+    <div class="tec-item ${state.tec === x.nome ? 'active' : ''}" data-tec="${esc(x.nome)}">
+      <div class="avatar" style="width:30px;height:30px;flex-basis:30px;font-size:11px;background:${x.cor || '#334155'}">${x.nome === 'Todos' ? '∑' : iniciais(x.nome)}</div>
+      <span class="name">${esc(x.nome)}</span>
+      <span class="badge">${x.nome === 'Todos' ? x.viagens : fmt(x.total)}</span>
+    </div>`).join('');
+  document.getElementById('side-meio').innerHTML = MEIOS.map(m => `
+    <button class="chip ${state.meios.has(m) ? 'active' : ''}" data-meio="${esc(m)}">${esc(m)}</button>`).join('');
+}
+
+function renderControls() {
+  const c = document.getElementById('controls');
+  if (state.view === 'simular') {
+    c.innerHTML = `<span class="counter">Escolha uma viagem e o novo técnico. A troca só é gravada ao clicar em "Aplicar troca".</span>`;
+    return;
+  }
+  const f = filtradas();
+  const invalidas = trips.filter(t => pts(t) == null).length;
+  c.innerHTML = `
+    <input class="input" id="busca" placeholder="Buscar cidade, técnico ou meio" value="${esc(state.busca)}">
+    <select class="select" id="sel-tec">${['Todos', ...tecnicos()].map(n => `<option ${state.tec === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <span class="counter">Mostrando <b>${f.length}</b> de <b>${trips.length}</b> viagens · dados compartilhados</span>
+    ${invalidas ? `<span class="status st-bad">${invalidas} inválida(s)</span>` : ''}
+    <span class="spacer"></span>
+    <button class="btn" id="btn-export-2">📋 Copiar CSV</button>
+    <button class="btn primary" id="btn-nova">+ Nova viagem</button>`;
+}
+
+function renderCarga() {
+  const { lista, media } = resumo();
+  const max = Math.max(1, ...lista.map(x => x.total));
+  const maior = lista.reduce((a, b) => (b.total > a.total ? b : a), { total: 0, nome: '—' });
+  const menor = lista.reduce((a, b) => (b.total < a.total ? b : a), { total: Infinity, nome: '—' });
+  const dif = lista.length ? maior.total - menor.total : 0;
+  return `
+    <div class="compare" style="margin-bottom:14px">
+      <div class="kpi"><span>Média por técnico</span><b>${fmt(Math.round(media))}</b></div>
+      <div class="kpi"><span>Diferença maior − menor</span><b>${fmt(Math.round(dif))}</b></div>
+    </div>
+    <div class="grid-cards">${lista.map(x => `
+      <div class="card tec-card">
+        <div class="tec-head">
+          <div class="avatar" style="background:${x.cor}">${iniciais(x.nome)}</div>
+          <b>${esc(x.nome)}</b>${stLabel(x.st)}
+        </div>
+        <div class="bar ${x.st}"><i style="width:${Math.min(100, (x.total / max) * 100)}%"></i></div>
+        <div class="muted"><b style="color:var(--text);font-size:16px">${fmt(x.total)}</b> pts · ${x.viagens} viagens${x.invalidas ? ` · <span style="color:var(--bad-text)">${x.invalidas} inválida(s)</span>` : ''}</div>
+        <button class="btn" data-ver="${esc(x.nome)}">Ver viagens</button>
+      </div>`).join('')}</div>`;
+}
+
+function renderViagens() {
+  const f = filtradas();
+  if (!f.length) return `<div class="table-wrap"><div class="empty">Nenhuma viagem com esses filtros. Use "+ Nova viagem" para cadastrar.</div></div>`;
+  return `<div class="table-wrap"><table>
+    <thead><tr><th>Técnico</th><th>Data</th><th>Cidade</th><th class="num">Dias</th><th>Meio</th><th class="num">Pts</th><th>Situação</th><th class="acoes">Ações</th></tr></thead>
+    <tbody>${f.map(t => {
+      const p = pts(t);
+      return `<tr>
+        <td>${esc(t.tec)}</td>
+        <td>${fmtData(t.data)}</td>
+        <td>${esc(t.cidade)}</td>
+        <td class="num">${esc(t.dias)}</td>
+        <td>${esc(t.meio)}</td>
+        <td class="num">${p == null ? '—' : fmt(p)}</td>
+        <td>${p == null ? '<span class="status st-bad">Inválida</span>' : '<span class="status st-ok">OK</span>'}</td>
+        <td class="acoes">
+          <button class="btn sm" data-edit="${t.id}">Editar</button>
+          <button class="btn sm danger" data-del="${t.id}">Excluir</button>
+        </td>
+      </tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+
+function renderSimular() {
+  const before = resumo().lista;
+  const trip = trips.find(t => t.id === state.simTrip);
+  const from = trip ? trip.tec : null;
+  const to = state.simTo && state.simTo !== from ? state.simTo : null;
+  let depois = before;
+  if (trip && to) {
+    const p = pts(trip) || 0;
+    depois = before.map(x => x.nome === from ? { ...x, total: x.total - p } : x.nome === to ? { ...x, total: x.total + p } : x);
+  }
+  const media = before.reduce((s, x) => s + x.total, 0) / (before.length || 1);
+  const spread = arr => arr.length ? Math.max(...arr.map(x => x.total)) - Math.min(...arr.map(x => x.total)) : 0;
+  const sA = spread(before), sD = spread(depois);
+  const tripOptions = `<option value="">— escolha uma viagem —</option>` + trips.map(t =>
+    `<option value="${t.id}" ${state.simTrip === t.id ? 'selected' : ''}>${esc(t.tec)} · ${esc(t.cidade)} · ${esc(t.meio)} · ${t.dias}d · ${pts(t) == null ? 'inválida' : fmt(pts(t)) + ' pts'}</option>`).join('');
+  const toOptions = `<option value="">— escolha —</option>` + tecnicos().map(n => `<option ${to === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  return `<div class="sim">
+    <div class="card">
+      <p class="section-title">Mover viagem</p>
+      <div class="sim-row"><select class="select" id="sim-trip" style="flex:1;min-width:0">${tripOptions}</select></div>
+      <div class="sim-row"><span class="muted">Novo técnico:</span><select class="select" id="sim-to">${toOptions}</select></div>
+      <div class="sim-row">
+        <button class="btn primary" id="sim-apply" ${trip && to ? '' : 'disabled'}>Aplicar troca</button>
+        <button class="btn" id="sim-cancel">Limpar</button>
+      </div>
+      ${trip && to ? `<p class="muted">Viagem de <b>${esc(from)}</b> para <b>${esc(to)}</b>: ${fmt(pts(trip) ?? 0)} pts.</p>` : `<p class="muted">Selecione a viagem e o novo técnico para ver o impacto.</p>`}
+      ${trips.some(t => pts(t) == null) ? `<div class="warnbox">Existem viagens inválidas (cidade ou meio fora da tabela de pesos). Elas não entram nos totais.</div>` : ''}
+    </div>
+    <div class="card">
+      <p class="section-title">Impacto no equilíbrio</p>
+      <div class="compare">
+        <div class="kpi"><span>Diferença antes</span><b>${fmt(Math.round(sA))}</b></div>
+        <div class="kpi"><span>Diferença depois</span><b style="color:${sD <= sA ? 'var(--ok-text)' : 'var(--bad-text)'}">${fmt(Math.round(sD))}</b></div>
+      </div>
+      <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+        ${depois.map(x => {
+          const a = before.find(b => b.nome === x.nome);
+          const d = x.total - (a ? a.total : 0);
+          return `<div style="display:flex;align-items:center;gap:8px">
+            <span style="flex:1;font-weight:500">${esc(x.nome)}</span>
+            <span class="muted">${fmt(Math.round(x.total))} pts</span>
+            <span class="status ${d > 0 ? 'st-bad' : d < 0 ? 'st-ok' : 'st-warn'}">${d > 0 ? '+' : ''}${fmt(Math.round(d))}</span>
+          </div>`;
+        }).join('')}
+      </div>
+      <p class="muted" style="margin-top:10px">Média atual: ${fmt(Math.round(media))} pts.</p>
+    </div>
+  </div>`;
+}
+
+function render() {
+  renderSidebar();
+  renderControls();
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
+  document.getElementById('view').innerHTML = state.view === 'carga' ? renderCarga() : state.view === 'viagens' ? renderViagens() : renderSimular();
+  bind();
+}
+
+function bind() {
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { state.view = b.dataset.view; render(); });
+  document.querySelectorAll('.tec-item').forEach(el => el.onclick = () => { state.tec = el.dataset.tec; if (state.view === 'carga') state.view = 'viagens'; render(); });
+  document.querySelectorAll('[data-meio]').forEach(el => el.onclick = () => {
+    const m = el.dataset.meio; state.meios.has(m) ? state.meios.delete(m) : state.meios.add(m); render();
+  });
+  document.querySelectorAll('[data-ver]').forEach(el => el.onclick = () => { state.tec = el.dataset.ver; state.view = 'viagens'; render(); });
+  const busca = document.getElementById('busca');
+  if (busca) busca.oninput = e => { state.busca = e.target.value; render(); document.getElementById('busca').focus(); };
+  const sel = document.getElementById('sel-tec');
+  if (sel) sel.onchange = e => { state.tec = e.target.value; render(); };
+  const e2 = document.getElementById('btn-export-2'); if (e2) e2.onclick = exportCsv;
+  const sTrip = document.getElementById('sim-trip');
+  if (sTrip) sTrip.onchange = e => { state.simTrip = e.target.value ? Number(e.target.value) : null; render(); };
+  const sTo = document.getElementById('sim-to');
+  if (sTo) sTo.onchange = e => { state.simTo = e.target.value || null; render(); };
+  const apply = document.getElementById('sim-apply');
+  if (apply) apply.onclick = async () => {
+    const t = trips.find(x => x.id === state.simTrip);
+    if (!t || !state.simTo || state.simTo === t.tec) return;
+    try {
+      await api('PATCH', `?id=eq.${t.id}`, { tec: state.simTo }, 'return=minimal');
+      state.simTrip = null; state.simTo = null;
+      toast('Viagem transferida.');
+      await recarregar();
+    } catch (err) { toast('Não foi possível transferir: ' + err.message); }
+  };
+  const cancel = document.getElementById('sim-cancel');
+  if (cancel) cancel.onclick = () => { state.simTrip = null; state.simTo = null; render(); };
+}
+
+function caixa(titulo, corpo, botoes) {
+  return new Promise(resolve => {
+    const dlg = document.getElementById('dlg');
+    dlg.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px">
+      <h3 style="margin:0;font-size:16px">${esc(titulo)}</h3>${corpo}
+      <div class="form-actions">${botoes.map((b, i) => `<button type="button" class="btn ${b.primary ? 'primary' : ''} ${b.danger ? 'danger' : ''}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
+    dlg.querySelectorAll('[data-i]').forEach(el => el.onclick = () => {
+      const r = botoes[Number(el.dataset.i)].value;
+      dlg.close();
+      resolve(r);
+    });
+    dlg.onclose = () => resolve(null);
+    dlg.showModal();
+  });
+}
+
+document.getElementById('controls').addEventListener('click', e => {
+  if (e.target.closest('#btn-nova')) abrirForm(null);
+});
+document.getElementById('view').addEventListener('click', e => {
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { abrirForm(Number(ed.dataset.edit)); return; }
+  const dl = e.target.closest('[data-del]');
+  if (dl) {
+    const id = Number(dl.dataset.del);
+    const t = trips.find(x => x.id === id);
+    if (!t) return;
+    caixa('Excluir viagem', `<p class="muted" style="margin:0">Excluir a viagem de <b>${esc(t.tec)}</b> para <b>${esc(t.cidade)}</b> (${t.dias} dia(s), ${fmtData(t.data)})? Esta ação não pode ser desfeita.</p>`,
+      [{ label: 'Cancelar', value: false }, { label: 'Excluir', value: true, danger: true }])
+      .then(async ok => {
+        if (!ok) return;
+        try {
+          await api('DELETE', `?id=eq.${id}`);
+          toast('Viagem excluída.');
+          await recarregar();
+        } catch (err) { toast('Não foi possível excluir: ' + err.message); }
+      });
+  }
+});
+
+function exportCsv() {
+  const linhas = [['Técnico', 'Data', 'Cidade', 'Dias', 'Meio', 'Pontos']];
+  for (const t of trips) {
+    const p = pts(t);
+    linhas.push([t.tec, fmtData(t.data), t.cidade, t.dias, t.meio, p == null ? '' : p]);
+  }
+  const csv = linhas.map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+  caixa('CSV das viagens', `<p class="muted" style="margin:0">Copie o conteúdo e cole em uma planilha (separador ponto e vírgula).</p><textarea id="csv-area" readonly style="width:100%;height:240px;font-family:monospace;font-size:11.5px;border:1px solid var(--border);border-radius:8px;padding:8px">${esc(csv)}</textarea>`,
+    [{ label: 'Fechar', value: null }, { label: 'Copiar', value: 'copy', primary: true }])
+    .then(async r => {
+      if (r !== 'copy') return;
+      try { await navigator.clipboard.writeText(csv); toast('CSV copiado.'); }
+      catch (err) { toast('Não foi possível copiar. Selecione o texto e use Ctrl+C.'); }
+    });
+}
+document.getElementById('btn-export').onclick = exportCsv;
+document.getElementById('btn-reset').onclick = () => { toast('Carregando dados...'); recarregar(); };
+document.getElementById('btn-menu').onclick = () => document.getElementById('sidebar').classList.toggle('open');
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => document.getElementById('sidebar').classList.remove('open')));
+const tick = () => { document.getElementById('clock').textContent = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); };
+tick(); setInterval(tick, 30000);
+render();
+recarregar();
+</script>
+
+</body>
+</html>
