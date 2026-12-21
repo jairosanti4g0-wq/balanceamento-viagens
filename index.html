@@ -367,16 +367,30 @@ function renderCarga() {
       <div class="kpi"><span>Média por técnico</span><b>${fmt(Math.round(media))}</b></div>
       <div class="kpi"><span>Diferença maior − menor</span><b>${fmt(Math.round(dif))}</b></div>
     </div>
-    <div class="grid-cards">${lista.map(x => `
-      <div class="card tec-card">
-        <div class="tec-head">
-          <div class="avatar" style="background:${x.cor}">${iniciais(x.nome)}</div>
-          <b>${esc(x.nome)}</b>${stLabel(x.st)}
-        </div>
-        <div class="bar ${x.st}"><i style="width:${Math.min(100, (x.total / max) * 100)}%"></i></div>
-        <div class="muted"><b style="color:var(--text);font-size:16px">${fmt(x.total)}</b> pts · ${x.viagens} viagens${x.invalidas ? ` · <span style="color:var(--bad-text)">${x.invalidas} inválida(s)</span>` : ''}</div>
-        <button class="btn" data-ver="${esc(x.nome)}">Ver viagens</button>
-      </div>`).join('')}</div>`;
+    <div class="card" style="padding:18px 20px">
+      <div class="muted" style="margin-bottom:12px">Ordenado do que mais viaja para o que menos viaja · barra = pontos · % acumulado = parcela somada até o técnico</div>
+      <div style="display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:center">
+        ${lista.map((x, idx) => {
+          const acumulado = lista.slice(0, idx + 1).reduce((s, y) => s + y.total, 0);
+          const totalGeral = lista.reduce((s, y) => s + y.total, 0) || 1;
+          const parcela = (x.total / totalGeral) * 100;
+          const acum = (acumulado / totalGeral) * 100;
+          return `
+          <div class="muted" style="text-align:right;font-weight:600">${idx + 1}</div>
+          <div style="display:grid;grid-template-columns:150px 1fr 150px;gap:12px;align-items:center">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <div class="avatar" style="background:${x.cor}">${iniciais(x.nome)}</div>
+              <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.nome)}</b>
+            </div>
+            <div class="bar ${x.st}" style="height:18px"><i style="width:${Math.min(100, (x.total / max) * 100)}%"></i></div>
+            <div style="font-size:13px;white-space:nowrap">
+              <b style="font-size:15px">${fmt(x.total)}</b> pts · ${parcela.toFixed(1)}% · <span class="muted">acum. ${acum.toFixed(1)}%</span>
+              <button class="btn" data-ver="${esc(x.nome)}" style="margin-left:6px;padding:4px 10px">Ver</button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
 }
 
 function renderViagens() {
