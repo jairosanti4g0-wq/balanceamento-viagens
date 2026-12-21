@@ -521,11 +521,14 @@ function renderSimular() {
   </div>`;
 }
 
+function renderView() {
+  document.getElementById('view').innerHTML = state.view === 'carga' ? renderCarga() : state.view === 'viagens' ? renderViagens() : renderSimular();
+}
 function render() {
   renderSidebar();
   renderControls();
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
-  document.getElementById('view').innerHTML = state.view === 'carga' ? renderCarga() : state.view === 'viagens' ? renderViagens() : renderSimular();
+  renderView();
   bind();
 }
 
@@ -537,7 +540,7 @@ function bind() {
   });
   document.querySelectorAll('[data-ver]').forEach(el => el.onclick = () => { state.tec = el.dataset.ver; state.view = 'viagens'; render(); });
   const busca = document.getElementById('busca');
-  if (busca) busca.oninput = e => { state.busca = e.target.value; render(); document.getElementById('busca').focus(); };
+  if (busca) busca.oninput = e => { state.busca = e.target.value; renderView(); bind(); };
   const sel = document.getElementById('sel-tec');
   if (sel) sel.onchange = e => { state.tec = e.target.value; render(); };
   const e2 = document.getElementById('btn-export-2'); if (e2) e2.onclick = exportCsv;
