@@ -376,7 +376,7 @@ function renderCarga() {
   const W = 960, H = 420, L = 70, R = 70, T = 28, B = 78;
   const iw = W - L - R, ih = H - T - B;
   const topo = Math.max(100, Math.ceil(ord[0].total / 100) * 100);
-  const step = iw / ord.length, bw = step * 0.58;
+  const step = iw / ord.length, bw = step * 0.8;
   const yV = v => T + ih - (v / topo) * ih;
   const yP = p => T + ih - (p / 100) * ih;
   const cx = i => L + step * i + step / 2;
@@ -388,25 +388,25 @@ function renderCarga() {
   const eixoDir = [0, 25, 50, 75, 100].map(p => `<text x="${W - R + 8}" y="${yP(p) + 4}" font-size="11" fill="#64748B">${p}%</text>`).join('');
   const barras = ord.map((x, i) => {
     const hb = (x.total / topo) * ih;
-    const fill = x.grupo === 'A' ? '#0F9D7A' : '#CBD5E1';
+    const fill = '#1E5AA8';
     return `<rect x="${cx(i) - bw / 2}" y="${T + ih - hb}" width="${bw}" height="${hb}" rx="4" fill="${fill}"/>` +
       `<text x="${cx(i)}" y="${T + ih - hb - 7}" text-anchor="middle" font-size="12" font-weight="600" fill="#1E293B">${fmt(x.total)}</text>` +
       `<text x="${cx(i)}" y="${H - B + 20}" text-anchor="middle" font-size="12" fill="#1E293B">${esc(x.nome)}</text>`;
   }).join('');
   const linha = ord.map((x, i) => `${cx(i)},${yP(x.acum)}`).join(' ');
   const pontosAcum = ord.map((x, i) =>
-    `<circle cx="${cx(i)}" cy="${yP(x.acum)}" r="4" fill="#fff" stroke="#1E5AA8" stroke-width="2"/>` +
-    `<text x="${cx(i)}" y="${yP(x.acum) - 9}" text-anchor="middle" font-size="11" font-weight="600" fill="#1E5AA8">${x.acum.toFixed(1)}%</text>`).join('');
+    `<circle cx="${cx(i)}" cy="${yP(x.acum)}" r="4" fill="#fff" stroke="#E4572E" stroke-width="2"/>` +
+    `<text x="${cx(i)}" y="${yP(x.acum) - 9}" text-anchor="middle" font-size="11" font-weight="600" fill="#E4572E">${x.acum.toFixed(1)}%</text>`).join('');
   const corteX = idxCorte >= 0 ? L + step * (idxCorte + 1) : null;
   const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pareto de pontos por técnico">
     ${gradeEsq}${eixoDir}
     <line x1="${L}" x2="${W - R}" y1="${T + ih}" y2="${T + ih}" stroke="#94A3B8"/>
     ${barras}
-    <polyline points="${linha}" fill="none" stroke="#1E5AA8" stroke-width="2.5"/>
+    <polyline points="${linha}" fill="none" stroke="#E4572E" stroke-width="2.5"/>
     ${pontosAcum}
-    <line x1="${L}" x2="${W - R}" y1="${yP(80)}" y2="${yP(80)}" stroke="#DC2626" stroke-dasharray="6 4"/>
-    <text x="${W - R - 4}" y="${yP(80) - 6}" text-anchor="end" font-size="11" font-weight="600" fill="#DC2626">80%</text>
-    ${corteX !== null ? `<line x1="${corteX}" x2="${corteX}" y1="${T}" y2="${T + ih}" stroke="#DC2626" stroke-dasharray="3 3"/>` : ''}
+    <line x1="${L}" x2="${W - R}" y1="${yP(80)}" y2="${yP(80)}" stroke="#475569" stroke-dasharray="6 4"/>
+    <text x="${W - R - 4}" y="${yP(80) - 6}" text-anchor="end" font-size="11" font-weight="600" fill="#475569">80%</text>
+    ${corteX !== null ? `<line x1="${corteX}" x2="${corteX}" y1="${T}" y2="${T + ih}" stroke="#475569" stroke-dasharray="3 3"/>` : ''}
     <text x="${L - 8}" y="${T - 10}" text-anchor="end" font-size="11" fill="#64748B">Pontos</text>
     <text x="${W - R + 8}" y="${T - 10}" font-size="11" fill="#64748B">% acumulado</text>
   </svg>`;
