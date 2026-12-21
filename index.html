@@ -369,7 +369,8 @@ function renderCarga() {
   });
   const idxCorte = ord.findIndex(x => x.acum >= 80);
   ord.forEach((x, i) => { x.grupo = idxCorte === -1 || i < idxCorte ? 'A' : 'B'; });
-  const ultimoA = idxCorte > 0 ? idxCorte - 1 : -1;
+  const ultimaNoCalendario = trips.filter(t => t.data).reduce((a, b) => (!a || b.data > a.data ? b : a), null);
+  const idxCalendario = ultimaNoCalendario ? ord.findIndex(x => x.nome === ultimaNoCalendario.tec) : -1;
   const nA = ord.filter(x => x.grupo === 'A').length;
   const anterior = idxCorte > 0 ? ord[idxCorte - 1] : null;
   const cruza = idxCorte >= 0 ? ord[idxCorte] : null;
@@ -399,7 +400,7 @@ function renderCarga() {
     return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#E2E8F0"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748B">${fmt(Math.round(v))}</text>`;
   }).join('');
   const eixoDir = [0, 25, 50, 75, 100].map(p => `<text x="${W - R + 8}" y="${yP(p) + 4}" font-size="11" fill="#64748B">${p}%</text>`).join('');
-  const pisca = ultimoA >= 0 ? `<rect class="pisca" x="${cx(ultimoA) - step / 2}" y="${T}" width="${step}" height="${ih}" fill="#FCA5A5"/>` : '';
+  const pisca = idxCalendario >= 0 ? `<rect class="pisca" x="${cx(idxCalendario) - step / 2}" y="${T}" width="${step}" height="${ih}" fill="#FCA5A5"/>` : '';
   const barras = ord.map((x, i) => {
     let base = 0;
     const segs = anos.map((a, k) => {
@@ -453,7 +454,7 @@ function renderCarga() {
       <div class="kpi"><span>Maior · menor</span><b>${fmt(ord[0].total)} · ${fmt(ord[ord.length - 1].total)} pts</b></div>
     </div>
     <div class="card" style="padding:18px 20px;margin-bottom:14px">
-      <div class="muted" style="margin-bottom:8px">Pareto de pontos por técnico, do maior para o menor. Barras empilhadas por ano da viagem; linha = % acumulado; tracejado = corte de 80%; coluna piscando = último técnico do grupo A (acumulado até 80%).</div>
+      <div class="muted" style="margin-bottom:8px">Pareto de pontos por técnico, do maior para o menor. Barras empilhadas por ano da viagem; linha = % acumulado; tracejado = corte de 80%; coluna piscando = técnico com a viagem mais recente no calendário.</div>
       <div style="margin-bottom:6px">${legenda}</div>
       ${svg}
       <div class="muted" style="margin-top:8px;font-size:12px">${notaCorte} O corte de 80% é convenção de Pareto, não regra do processo.</div>
