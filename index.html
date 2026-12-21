@@ -162,7 +162,7 @@ const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsI
 const AVATAR_COLORS = ['#1E5AA8','#7C3AED','#EA580C','#C026D3','#0F9D7A'];
 const MEIOS = Object.keys(BASE_MEIO);
 const CIDADES = Object.keys(BASE_CITY).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-const state = { view: 'carga', meios: new Set(), tec: 'Todos', busca: '', simTrip: null, simTo: null };
+const state = { view: 'carga', meios: new Set(), tec: 'Todos', busca: '', ano: 'Todos', simTrip: null, simTo: null };
 
 const clone = o => JSON.parse(JSON.stringify(o));
 const fmt = n => Number.isFinite(n) ? n.toLocaleString('pt-BR') : '—';
@@ -356,11 +356,21 @@ function renderControls() {
     <button class="btn primary" id="btn-nova">+ Nova viagem</button>`;
 }
 
+function anoDoRegistro(t) { return t.data ? String(t.data).slice(0, 4) : 'Sem data'; }
 function renderCarga() {
-  const { lista } = resumo();
-  const ord = [...lista].sort((a, b) => b.total - a.total || a.nome.localeCompare(a.nome, 'pt-BR'));
+  const anos = [...new Set(trips.map(anoDoRegistro))].sort((a, b) => (a === 'Sem data') - (b === 'Sem data') || b.localeCompare(a));
+  if (state.ano !== 'Todos' && !anos.includes(state.ano)) state.ano = 'Todos';
+  const filtro = `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">${['Todos', ...anos].map(a => `<button class="btn ${state.ano === a ? 'primary' : ''}" data-ano="${esc(a)}">${esc(a)}</button>`).join('')}</div>`;
+  const filtrado = state.ano === 'Todos' ? trips : trips.filter(t => anoDoRegistro(t) === state.ano);
+  const tot = Object.fromEntries(tecnicos().map(n => [n, 0]));
+  filtrado.forEach(t => { const p = pts(t); if (p != null) tot[t.tec] += p; });
+  const ord = Object.entries(tot)
+    .filter(([, v]) => v > 0)
+    .map(([nome, total], i) => ({ nome, total, cor: AVATAR_COLORS[i % AVATAR_COLORS.length] }))
+    .sort((a, b) => b.total - a.total || a.nome.localeCompare(a.nome, 'pt-BR'));
+  if (!ord.length) return filtro + '<div class="card muted" style="text-align:center;padding:30px">Sem viagens com pontuação válida neste período.</div>';
+
   const totalGeral = ord.reduce((s, x) => s + x.total, 0);
-  if (!ord.length || totalGeral <= 0) return '<div class="card muted" style="text-align:center;padding:30px">Sem viagens com pontuação válida.</div>';
   let acc = 0;
   ord.forEach(x => {
     acc += x.total;
@@ -369,23 +379,11 @@ function renderCarga() {
   });
   const idxCorte = ord.findIndex(x => x.acum >= 80);
   ord.forEach((x, i) => { x.grupo = idxCorte === -1 || i < idxCorte ? 'A' : 'B'; });
-  const ultimaNoCalendario = trips.filter(t => t.data).reduce((a, b) => (!a || b.data > a.data ? b : a), null);
-  const idxCalendario = ultimaNoCalendario ? ord.findIndex(x => x.nome === ultimaNoCalendario.tec) : -1;
   const nA = ord.filter(x => x.grupo === 'A').length;
   const anterior = idxCorte > 0 ? ord[idxCorte - 1] : null;
   const cruza = idxCorte >= 0 ? ord[idxCorte] : null;
-  const rotuloAno = t => (t.data ? String(t.data).slice(0, 4) : 'Sem data');
-  const anos = [...new Set(trips.map(rotuloAno))].sort((a, b) => (a === 'Sem data') - (b === 'Sem data') || a.localeCompare(b));
-  const CORES_ANO = ['#1E5AA8', '#0F9D7A', '#F59E0B', '#7C3AED', '#0EA5E9', '#C026D3', '#94A3B8'];
-  const porAno = {};
-  trips.forEach(t => {
-    const p = pts(t);
-    if (p == null) return;
-    porAno[t.tec] = porAno[t.tec] || {};
-    const a = rotuloAno(t);
-    porAno[t.tec][a] = (porAno[t.tec][a] || 0) + p;
-  });
-  const legenda = anos.map((a, k) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:12px"><i style="width:12px;height:12px;border-radius:3px;background:${CORES_ANO[k % CORES_ANO.length]};display:inline-block"></i>${esc(a)}</span>`).join('');
+  const ultimaNoCalendario = filtrado.filter(t => t.data).reduce((a, b) => (!a || b.data > a.data ? b : a), null);
+  const idxCalendario = ultimaNoCalendario ? ord.findIndex(x => x.nome === ultimaNoCalendario.tec) : -1;
 
   const W = 960, H = 420, L = 70, R = 70, T = 28, B = 78;
   const iw = W - L - R, ih = H - T - B;
@@ -402,16 +400,9 @@ function renderCarga() {
   const eixoDir = [0, 25, 50, 75, 100].map(p => `<text x="${W - R + 8}" y="${yP(p) + 4}" font-size="11" fill="#64748B">${p}%</text>`).join('');
   const pisca = idxCalendario >= 0 ? `<rect class="pisca" x="${cx(idxCalendario) - step / 2}" y="${T}" width="${step}" height="${ih}" fill="#FCA5A5"/>` : '';
   const barras = ord.map((x, i) => {
-    let base = 0;
-    const segs = anos.map((a, k) => {
-      const v = (porAno[x.nome] && porAno[x.nome][a]) || 0;
-      if (!v) return '';
-      const y = yV(base + v), hseg = (v / topo) * ih;
-      base += v;
-      return `<rect x="${cx(i) - bw / 2}" y="${y}" width="${bw}" height="${hseg}" fill="${CORES_ANO[k % CORES_ANO.length]}"><title>${esc(x.nome)} · ${esc(a)}: ${fmt(v)} pts (${((v / x.total) * 100).toFixed(1)}% do técnico)</title></rect>`;
-    }).join('');
-    return segs +
-      `<text x="${cx(i)}" y="${yV(x.total) - 7}" text-anchor="middle" font-size="12" font-weight="600" fill="#1E293B">${fmt(x.total)}</text>` +
+    const hb = (x.total / topo) * ih;
+    return `<rect x="${cx(i) - bw / 2}" y="${T + ih - hb}" width="${bw}" height="${hb}" rx="4" fill="#1E5AA8"><title>${esc(x.nome)}: ${fmt(x.total)} pts</title></rect>` +
+      `<text x="${cx(i)}" y="${T + ih - hb - 7}" text-anchor="middle" font-size="12" font-weight="600" fill="#1E293B">${fmt(x.total)}</text>` +
       `<text x="${cx(i)}" y="${H - B + 20}" text-anchor="middle" font-size="12" fill="#1E293B">${esc(x.nome)}</text>`;
   }).join('');
   const linha = ord.map((x, i) => `${cx(i)},${yP(x.acum)}`).join(' ');
@@ -447,17 +438,18 @@ function renderCarga() {
   const notaCorte = anterior && cruza
     ? `${esc(anterior.nome)} fecha o grupo A em ${anterior.acum.toFixed(1)}% e ${esc(cruza.nome)} cruza os 80% (${cruza.acum.toFixed(1)}%). A distância entre os dois lados do corte é de ${(cruza.acum - anterior.acum).toFixed(1)} p.p. Pequenas mudanças nas viagens podem trocar essa fronteira.`
     : 'Nenhum corte de 80% foi cruzado com os dados atuais.';
+  const calendario = ultimaNoCalendario ? `Última viagem no calendário: ${esc(ultimaNoCalendario.tec)} (${esc(ultimaNoCalendario.data)}).` : '';
 
   return `
+    ${filtro}
     <div class="compare" style="margin-bottom:14px">
       <div class="kpi"><span>Grupo A (até o corte de 80%)</span><b>${nA} de ${ord.length} técnicos</b></div>
       <div class="kpi"><span>Maior · menor</span><b>${fmt(ord[0].total)} · ${fmt(ord[ord.length - 1].total)} pts</b></div>
     </div>
     <div class="card" style="padding:18px 20px;margin-bottom:14px">
-      <div class="muted" style="margin-bottom:8px">Pareto de pontos por técnico, do maior para o menor. Barras empilhadas por ano da viagem; linha = % acumulado; tracejado = corte de 80%; coluna piscando = técnico com a viagem mais recente no calendário.</div>
-      <div style="margin-bottom:6px">${legenda}</div>
+      <div class="muted" style="margin-bottom:8px">Pareto de pontos por técnico, do maior para o menor · Período: ${esc(state.ano)}. Barras = pontos; linha = % acumulado; tracejado = corte de 80%; coluna piscando = técnico com a viagem mais recente no calendário.</div>
       ${svg}
-      <div class="muted" style="margin-top:8px;font-size:12px">${notaCorte} O corte de 80% é convenção de Pareto, não regra do processo.</div>
+      <div class="muted" style="margin-top:8px;font-size:12px">${notaCorte} ${calendario} O corte de 80% é convenção de Pareto, não regra do processo.</div>
     </div>
     <div class="card" style="padding:0;overflow-x:auto">
       <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:640px">
@@ -556,6 +548,7 @@ function render() {
 }
 
 function bind() {
+  document.querySelectorAll('[data-ano]').forEach(b => b.onclick = () => { state.ano = b.dataset.ano; renderView(); bind(); });
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => { state.view = b.dataset.view; render(); });
   document.querySelectorAll('.tec-item').forEach(el => el.onclick = () => { state.tec = el.dataset.tec; if (state.view === 'carga') state.view = 'viagens'; render(); });
   document.querySelectorAll('[data-meio]').forEach(el => el.onclick = () => {
