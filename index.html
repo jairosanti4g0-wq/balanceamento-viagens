@@ -382,7 +382,16 @@ function renderCarga() {
   const nA = ord.filter(x => x.grupo === 'A').length;
   const anterior = idxCorte > 0 ? ord[idxCorte - 1] : null;
   const cruza = idxCorte >= 0 ? ord[idxCorte] : null;
-  const ultimaNoCalendario = filtrado.filter(t => t.data).reduce((a, b) => (!a || b.data > a.data ? b : a), null);
+  const ultimoPorTec = {};
+  filtrado.forEach(t => {
+    if (!t.data) return;
+    const c = ultimoPorTec[t.tec];
+    if (!c || t.data > c.data || (t.data === c.data && t.dias > c.dias)) ultimoPorTec[t.tec] = t;
+  });
+  const candidatos = Object.values(ultimoPorTec)
+    .map(t => ({ t, total: tot[t.tec] || 0 }))
+    .sort((a, b) => (a.t.data < b.t.data ? 1 : a.t.data > b.t.data ? -1 : 0) || (b.t.dias - a.t.dias) || (b.total - a.total));
+  const ultimaNoCalendario = candidatos.length ? candidatos[0].t : null;
   const idxCalendario = ultimaNoCalendario ? ord.findIndex(x => x.nome === ultimaNoCalendario.tec) : -1;
 
   const W = 960, H = 420, L = 70, R = 70, T = 28, B = 78;
